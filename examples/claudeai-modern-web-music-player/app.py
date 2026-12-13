@@ -30,7 +30,7 @@ from musicdl import musicdl
 # ---------------------------------------------------------------------------
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(HERE, 'static')
-DOWNLOAD_DIR = os.path.join(HERE, 'downloads')
+DOWNLOAD_DIR = os.environ.get('MUSICDL_DOWNLOAD_DIR') or os.path.join(HERE, 'downloads')
 os.makedirs(DOWNLOAD_DIR, exist_ok=True)
 
 # All sources we expose. Only Migu is enabled by default (per requirement);
@@ -91,6 +91,8 @@ class TrackRegistry:
         cookies = dict(getattr(client, 'default_download_cookies', {}) or {})
         cookies.update(dict(getattr(song_info, 'default_download_cookies', {}) or {}))
         with self._lock:
+            if len(self._tracks) >= 512:
+                self._tracks.pop(next(iter(self._tracks)))
             self._tracks[token] = {
                 'song_info': song_info,
                 'source': source,
@@ -218,7 +220,7 @@ def search_stream(keyword, sources):
 def _safe_search(client, keyword, url, bucket, progress):
     try:
         client._search(keyword=keyword, search_url=url, request_overrides={},
-                        song_infos=bucket, progress=progress, progress_id=0)
+                        song_infos=bucket, progress=progress)
     except Exception:
         pass
 
@@ -231,7 +233,7 @@ def _drain(buckets, cursors, source, seen, lock, emit):
             song_info = bucket[cursors[i]]
             cursors[i] += 1
             try:
-                ident = str(getattr(song_info, 'identifier', None))
+                ident = (source, str(song_info.identifier or song_info.download_url))
                 with lock:
                     if ident in seen:
                         continue
@@ -271,6 +273,9 @@ def run_download(download_id, token):
     sub = os.path.join(DOWNLOAD_DIR, SUPPORTED_SOURCES.get(source, {}).get('short', source))
     os.makedirs(sub, exist_ok=True)
     ext = (str(song.ext) or 'mp3').lstrip('.')
+    if not re.fullmatch(r'[A-Za-z0-9]{1,10}', ext):
+        _set_dl(download_id, status='error', message='音频格式不支持')
+        return
     fname = f"{_safe_name(str(song.song_name))} - {_safe_name(str(song.singers))}.{ext}"
     path = os.path.join(sub, fname)
 
@@ -286,7 +291,7 @@ def run_download(download_id, token):
             done = 0
             last = time.time()
             last_bytes = 0
-            tmp = path + '.part'
+            tmp = path + '.' + download_id + '.part'
             with open(tmp, 'wb') as fp:
                 for chunk in resp.iter_content(chunk_size=256 * 1024):
                     if not chunk:
@@ -321,6 +326,15 @@ def _get_dl(download_id):
 # Flask app + routes
 # ---------------------------------------------------------------------------
 app = Flask(__name__, static_folder=None)
+app.config['MAX_CONTENT_LENGTH'] = 16384
+
+@app.after_request
+def protect_response(response):
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'"
+    return response
+
 requests.packages.urllib3.disable_warnings()
 
 
@@ -419,6 +433,8 @@ def api_cover(token):
     try:
         up = requests.get(url, headers={'User-Agent': entry['headers'].get('User-Agent', 'Mozilla/5.0')},
                           timeout=(10, 20), verify=False)
+        if up.headers.get('Content-Type', '').split(';')[0].lower() not in {'image/jpeg','image/jpg','image/png','image/gif','image/webp','image/avif'}:
+            return '', 404
         return Response(up.content, status=up.status_code,
                         headers={'Content-Type': up.headers.get('Content-Type', 'image/jpeg'),
                                  'Cache-Control': 'public, max-age=86400'})

@@ -228,3 +228,49 @@ body{display:grid;grid-template-rows:auto auto 1fr var(--player-h);height:100vh}
 @media (prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
 }
+
+[hidden]{display:none!important}
+body{height:100dvh;grid-template-rows:auto auto minmax(0,1fr) var(--player-h)}
+.search,.search input,.np-center,.results-wrap,.r-title{min-width:0}
+.search button{white-space:nowrap}
+.results-wrap{padding-bottom:84px}
+.row:focus-within .r-act{opacity:1}
+@media(hover:none),(max-width:880px){.r-act{opacity:1}}
+@media(max-width:1120px){.viz{display:none}}
+@media(max-width:920px){
+  .player{grid-template-columns:minmax(0,1fr) minmax(260px,1.5fr)}
+  .np-right{display:none}
+}
+@media(max-width:640px){
+  :root{--player-h:calc(102px + env(safe-area-inset-bottom))}
+  .topbar{gap:10px;padding:14px 12px 10px}
+  .brand-text,.sourcebar-label,.col-dur,.r-dur{display:none}
+  .brand-mark{width:24px;height:24px;gap:2px}
+  .search{gap:6px;padding:5px 5px 5px 10px}
+  .search input{font-size:16px}
+  .search button{padding:9px 13px}
+  .sourcebar{padding:0 12px 6px;gap:5px;flex-wrap:wrap}
+  .chips{width:100%;gap:5px;flex-wrap:nowrap}
+  .chip{flex:auto;justify-content:center;padding:9px 0;gap:4px;font-size:clamp(11px,3.2vw,13px);white-space:nowrap}
+  .sourcebar-hint{margin:0 2px}
+  .results-wrap{padding:0 8px 76px}
+  .row,.results-head{grid-template-columns:42px minmax(0,1fr) 52px 84px;gap:6px;padding-inline:5px}
+  .r-cover{width:40px;height:40px}
+  .r-act{gap:4px}
+  .r-act button{width:40px;height:40px}
+  .r-src .tag{padding:3px;font-size:10px}
+  .player{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+  .np-meta{gap:7px}
+  .np-center{display:contents}
+  .player[data-empty="true"] .transport,.player[data-empty="true"] .seek{opacity:.45}
+  .np-cover{width:38px;height:38px}
+  .transport{gap:3px}
+  .t-btn.play{height:40px;width:40px}
+  .seek{grid-column:1/-1}
+  .dl-fab{width:42px;height:42px;right:14px;bottom:calc(var(--player-h) + 12px)}
+  .placeholder{padding:18px;text-align:center}
+}
+@media(max-width:359px){
+  .r-src,.col-src,.np-cover{display:none}
+  .row,.results-head{grid-template-columns:42px minmax(0,1fr) 84px}
+}

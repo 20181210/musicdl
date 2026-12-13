@@ -15,7 +15,7 @@ let sources = [];
 /* sources / chips                                                     */
 /* ------------------------------------------------------------------ */
 async function loadSources() {
-  sources = await fetch('/api/sources').then(r => r.json());
+  sources = await fetch('./api/sources').then(r => r.json());
   const wrap = $('#chips');
   wrap.innerHTML = '';
   sources.forEach(src => {
@@ -57,7 +57,7 @@ function runSearch() {
   let finished = false;
   setStatus(true, '搜索中…');
 
-  const url = `/api/search?q=${encodeURIComponent(q)}&sources=${srcs.join(',')}`;
+  const url = `./api/search?q=${encodeURIComponent(q)}&sources=${srcs.join(',')}`;
   const es = new EventSource(url);
   searchES = es;
 
@@ -114,7 +114,7 @@ function addRow(t) {
   li.className = 'row';
   li.dataset.token = t.token;
   const cover = t.cover_url
-    ? `<img src="/api/cover/${t.token}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="ph" style="display:none">♪</span>`
+    ? `<img src="./api/cover/${t.token}" loading="lazy"><span class="ph" style="display:none">♪</span>`
     : `<span class="ph">♪</span>`;
   li.innerHTML = `
     <div class="r-cover">
@@ -133,6 +133,8 @@ function addRow(t) {
       <button class="a-play" title="播放">${ICON_PLAY}</button>
       <button class="a-dl" title="下载">${ICON_DL}</button>
     </div>`;
+  const img = li.querySelector('img');
+  if (img) img.onerror = () => { img.style.display = 'none'; img.nextElementSibling.style.display = 'grid'; };
   li.querySelector('.a-play').onclick = (e) => { e.stopPropagation(); play(t.token); };
   li.querySelector('.a-dl').onclick = (e) => { e.stopPropagation(); startDownload(t.token, e.currentTarget); };
   li.ondblclick = () => play(t.token);
@@ -169,7 +171,7 @@ function play(token) {
   ensureAudioGraph();
   if (audioCtx.state === 'suspended') audioCtx.resume();
 
-  audio.src = `/api/stream/${token}`;
+  audio.src = `./api/stream/${token}`;
   audio.play().catch(() => toast('无法播放该曲目'));
 
   // now-playing meta
@@ -181,7 +183,7 @@ function play(token) {
   if (t.cover_url) {
     const img = new Image();
     img.onload = () => { cv.innerHTML = ''; cv.appendChild(img); };
-    img.src = `/api/cover/${token}`;
+    img.src = `./api/cover/${token}`;
   }
 
   document.querySelectorAll('.row.playing').forEach(r => r.classList.remove('playing'));
@@ -295,7 +297,7 @@ async function loadLyrics(token) {
   const scroll = $('#lyricsScroll');
   scroll.innerHTML = '<div class="empty">加载歌词…</div>';
   try {
-    const { lyric } = await fetch(`/api/lyric/${token}`).then(r => r.json());
+    const { lyric } = await fetch(`./api/lyric/${token}`).then(r => r.json());
     lyricLines = parseLRC(lyric);
     if (!lyricLines.length) { scroll.innerHTML = '<div class="empty">暂无歌词</div>'; return; }
     scroll.innerHTML = '';
@@ -362,7 +364,7 @@ async function startDownload(token, btn) {
   if (!t) return;
   if (btn) btn.classList.add('busy');
   try {
-    const res = await fetch('/api/download', {
+    const res = await fetch('./api/download', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token })
     }).then(r => r.json());
@@ -389,7 +391,7 @@ function addDlItem(t) {
 }
 
 function trackDownload(id, item, btn) {
-  const es = new EventSource(`/api/download/${id}/progress`);
+  const es = new EventSource(`./api/download/${id}/progress`);
   es.addEventListener('progress', (ev) => {
     const d = JSON.parse(ev.data);
     const bar = item.querySelector('.dl-bar i');
@@ -411,7 +413,7 @@ function trackDownload(id, item, btn) {
       prog.textContent = mb(d.total || done);
       s.textContent = '完成';
       const a = document.createElement('a');
-      a.className = 'dl-save'; a.href = `/api/file/${id}`; a.textContent = '↓ 保存到本地';
+      a.className = 'dl-save'; a.href = `./api/file/${id}`; a.textContent = '↓ 保存到本地';
       a.setAttribute('download', '');
       item.appendChild(a);
       es.close(); if (btn) btn.classList.remove('busy');
